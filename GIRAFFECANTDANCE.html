@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jungle Sentence Builder: Giraffe Challenge</title>
+    <style>
+        :root {
+            --jungle-deep: #1a4301;
+            --leaf-bright: #4caf50;
+            --giraffe-gold: #f9d423;
+            --p1-color: #ff7043;
+            --p2-color: #42a5f5;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            background: #222;
+            height: 100vh; overflow: hidden;
+            color: white;
+        }
+
+        /* --- BACKGROUND & ANIMATION --- */
+        #jungle-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, #2d5a27, #1a4301);
+            z-index: -1;
+        }
+
+        .leaf {
+            position: absolute; width: 100px; height: 100px;
+            background: rgba(76, 175, 80, 0.3);
+            clip-path: ellipse(25% 50% at 50% 50%);
+            animation: drift 10s infinite linear;
+        }
+
+        @keyframes drift {
+            from { transform: translateY(-110vh) rotate(0deg); }
+            to { transform: translateY(110vh) rotate(360deg); }
+        }
+
+        /* --- SCREENS --- */
+        .screen {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; transition: opacity 0.5s;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- TITLE SCREEN --- */
+        #title-screen h1 {
+            font-size: 4rem; text-align: center; color: var(--giraffe-gold);
+            text-shadow: 4px 4px #000;
+            animation: flash 1s infinite alternate;
+        }
+
+        @keyframes flash {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0.7; transform: scale(1.05); }
+        }
+
+        /* --- BUTTONS --- */
+        .btn {
+            padding: 20px 40px; font-size: 2rem; font-weight: bold;
+            border: none; border-radius: 50px; cursor: pointer;
+            background: var(--giraffe-gold); color: #333;
+            box-shadow: 0 8px #b7950b; transition: 0.2s;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: 0 4px #b7950b; }
+
+        /* --- GAME UI --- */
+        #header {
+            height: 60px; width: 100%; background: rgba(0,0,0,0.5);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 20px; box-sizing: border-box;
+        }
+
+        #timer-box {
+            background: #ff5252; padding: 5px 20px; border-radius: 20px;
+            font-size: 24px; border: 3px solid white;
+        }
+
+        #game-container { display: flex; width: 100%; height: calc(100vh - 60px); }
+
+        .player-side {
+            flex: 1; display: flex; flex-direction: column; align-items: center;
+            padding: 15px; border: 4px solid var(--jungle-deep); position: relative;
+        }
+
+        #p1-side { border-right: 2px solid white; background: rgba(255,112,67,0.1); }
+        #p2-side { border-left: 2px solid white; background: rgba(66,165,245,0.1); }
+
+        .score-box { font-size: 20px; background: #333; padding: 5px 15px; border-radius: 10px; margin-bottom: 10px; }
+
+        /* --- PLAY AREAS --- */
+        .study-txt {
+            font-size: 2rem; text-align: center; color: var(--giraffe-gold);
+            background: rgba(0,0,0,0.6); padding: 20px; border-radius: 15px;
+            margin-top: 50px; border: 3px dashed var(--giraffe-gold);
+        }
+
+        .drop-zone {
+            width: 90%; min-height: 100px; background: rgba(255,255,255,0.2);
+            border: 3px dashed white; border-radius: 15px;
+            display: flex; flex-wrap: wrap; justify-content: center;
+            align-items: center; gap: 10px; padding: 15px; margin: 20px 0;
+        }
+
+        .word-bank {
+            width: 90%; display: flex; flex-wrap: wrap; justify-content: center;
+            gap: 10px; margin-bottom: 20px;
+        }
+
+        .word-card {
+            background: var(--giraffe-gold); color: #333;
+            padding: 12px 18px; border-radius: 8px; font-weight: bold;
+            font-size: 1.2rem; cursor: grab; box-shadow: 0 4px #b7950b;
+            touch-action: none; border: 2px solid #000;
+        }
+
+        /* --- FEEDBACK --- */
+        .feedback-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; flex-direction: column; justify-content: center;
+            align-items: center; background: rgba(0,0,0,0.85); z-index: 10;
+        }
+
+        .giraffe-icon { font-size: 80px; animation: bounce 1s infinite; }
+        .star-icon { font-size: 50px; color: gold; animation: spin 2s infinite linear; }
+        
+        @keyframes bounce { 0%,100% {transform: translateY(0);} 50% {transform: translateY(-20px);} }
+        @keyframes spin { from {transform: rotate(0deg);} to {transform: rotate(360deg);} }
+
+        #teacher-controls {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: none; z-index: 100;
+        }
+
+        .sub-btn { background: var(--leaf-bright); color: white; padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer; font-size: 1.2rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="jungle-canvas"></div>
+
+<div id="title-screen" class="screen">
+    <h1>Jungle Sentence Builder:<br>Giraffe Challenge 🦒</h1>
+    <button class="btn" onclick="showHowToPlay()">START GAME</button>
+</div>
+
+<div id="demo-screen" class="screen hidden">
+    <h2 style="font-size: 3rem; margin-top: 0;">HOW TO PLAY</h2>
+    <p style="font-size: 1.5rem;">Practice: Drag the words into the box and Submit!</p>
+    
+    <div id="game-container">
+        <div class="player-side" id="demo-p1">
+            <div class="drop-zone" id="demo-drop"></div>
+            <div class="word-bank" id="demo-bank"></div>
+            <button class="sub-btn" onclick="checkDemo()">SUBMIT</button>
+            <div id="demo-msg" style="font-size: 1.5rem; margin-top: 10px;"></div>
+        </div>
+    </div>
+    <div id="demo-timer" style="font-size: 2rem; background: red; padding: 10px; border-radius: 10px; margin: 10px;">Practice Time: 30</div>
+</div>
+
+<div id="main-game" class="screen hidden">
+    <div id="header">
+        <div id="phase-label" style="font-size: 20px;">STUDY PHASE</div>
+        <div id="timer-box">15</div>
+        <div id="round-label">1 / 14</div>
+    </div>
+
+    <div id="game-container">
+        <div class="player-side" id="p1-side">
+            <div class="score-box">P1 Score: <span id="p1-score">0</span></div>
+            <div id="p1-study" class="study-txt"></div>
+            <div id="p1-build" class="hidden">
+                <div class="drop-zone" id="p1-drop"></div>
+                <div class="word-bank" id="p1-bank"></div>
+                <button class="sub-btn" onclick="checkAnswer(1)">SUBMIT ANSWER</button>
+            </div>
+            <div id="p1-feedback" class="feedback-overlay">
+                <div class="star-icon">⭐ ⭐ ⭐</div>
+                <div class="giraffe-icon">🦒</div>
+                <h2>WELL DONE!</h2>
+            </div>
+        </div>
+
+        <div class="player-side" id="p2-side">
+            <div class="score-box">P2 Score: <span id="p2-score">0</span></div>
+            <div id="p2-study" class="study-txt"></div>
+            <div id="p2-build" class="hidden">
+                <div class="drop-zone" id="p2-drop"></div>
+                <div class="word-bank" id="p2-bank"></div>
+                <button class="sub-btn" onclick="checkAnswer(2)">SUBMIT ANSWER</button>
+            </div>
+            <div id="p2-feedback" class="feedback-overlay">
+                <div class="star-icon">⭐ ⭐ ⭐</div>
+                <div class="giraffe-icon">🦒</div>
+                <h2>WELL DONE!</h2>
+            </div>
+        </div>
+    </div>
+
+    <div id="teacher-controls">
+        <button class="btn" style="font-size: 1.2rem; background: #ffa726;" onclick="startNextRound()">TEACHER: NEXT SENTENCE ➔</button>
+    </div>
+</div>
+
+<script>
+    const sentences = [
+        "Gerald is a giraffe.", "He lives in the jungle.", "He cannot dance well.",
+        "Other animals laugh at him.", "Gerald feels sad.", "He feels shy to dance.",
+        "Gerald wants to dance.", "He meets a cricket.", "The cricket gives advice.",
+        "Gerald listens to music.", "He finds his own rhythm.", "Gerald starts to dance.",
+        "The animals are surprised.", "Gerald becomes confident."
+    ];
+
+    let currentRound = 0;
+    let scores = {1: 0, 2: 0};
+    let timer;
+    let activeDragged = null;
+
+    // --- INITIALIZATION ---
+    function initLeaves() {
+        const bg = document.getElementById('jungle-canvas');
+        for(let i=0; i<15; i++) {
+            const leaf = document.createElement('div');
+            leaf.className = 'leaf';
+            leaf.style.left = Math.random() * 100 + 'vw';
+            leaf.style.animationDelay = Math.random() * 10 + 's';
+            leaf.style.background = `rgba(76, ${100 + Math.random()*75}, 80, 0.3)`;
+            bg.appendChild(leaf);
+        }
+    }
+    initLeaves();
+
+    // --- SCREEN SWITCHING ---
+    function showHowToPlay() {
+        document.getElementById('title-screen').classList.add('hidden');
+        document.getElementById('demo-screen').classList.remove('hidden');
+        setupDemo();
+    }
+
+    // --- DEMO LOGIC ---
+    function setupDemo() {
+        const demoSentence = "Giraffe Can't Dance";
+        createDraggableWords("demo-bank", demoSentence, "demo");
+        startTimer(30, "demo-timer", "Practice Time: ", () => {
+            document.getElementById('demo-msg').textContent = "Time's up! Let's start the real game.";
+            setTimeout(startRealGame, 2000);
+        });
+    }
+
+    function checkDemo() {
+        const drop = document.getElementById('demo-drop');
+        const text = Array.from(drop.children).map(c => c.textContent).join(' ');
+        if(text === "Giraffe Can't Dance") {
+            document.getElementById('demo-msg').innerHTML = "Perfect! 🦒<br>Starting game...";
+            clearInterval(timer);
+            setTimeout(startRealGame, 2000);
+        } else {
+            document.getElementById('demo-msg').textContent = "Try to put them in order!";
+        }
+    }
+
+    // --- MAIN GAME FLOW ---
+    function startRealGame() {
+        document.getElementById('demo-screen').classList.add('hidden');
+        document.getElementById('main-game').classList.remove('hidden');
+        startRound();
+    }
+
+    function startRound() {
+        document.getElementById('teacher-controls').style.display = 'none';
+        document.getElementById('round-label').textContent = `${currentRound + 1} / 14`;
+        
+        // Phase 1: Study
+        document.getElementById('phase-label').textContent = "STUDY PHASE";
+        ['p1', 'p2'].forEach(p => {
+            document.getElementById(`${p}-study`).textContent = sentences[currentRound];
+            document.getElementById(`${p}-study`).classList.remove('hidden');
+            document.getElementById(`${p}-build`).classList.add('hidden');
+            document.getElementById(`${p}-feedback`).style.display = 'none';
+        });
+
+        startTimer(15, "timer-box", "", startBuildPhase);
+    }
+
+    function startBuildPhase() {
+        document.getElementById('phase-label').textContent = "BUILD PHASE";
+        const sentence = sentences[currentRound];
+        
+        ['p1', 'p2'].forEach(p => {
+            document.getElementById(`${p}-study`).classList.add('hidden');
+            document.getElementById(`${p}-build`).classList.remove('hidden');
+            document.getElementById(`${p}-drop`).innerHTML = "";
+            createDraggableWords(`${p}-bank`, sentence, p);
+        });
+
+        startTimer(60, "timer-box", "", () => {
+            document.getElementById('teacher-controls').style.display = 'block';
+        });
+    }
+
+    function startNextRound() {
+        currentRound++;
+        if(currentRound < sentences.length) startRound();
+        else alert("Victory! Jungle Challenge Complete!");
+    }
+
+    // --- CORE MECHANICS ---
+    function createDraggableWords(containerId, sentence, playerPrefix) {
+        const bank = document.getElementById(containerId);
+        bank.innerHTML = "";
+        const words = sentence.split(' ').sort(() => Math.random() - 0.5);
+        
+        words.forEach(word => {
+            const card = document.createElement('div');
+            card.className = 'word-card';
+            card.textContent = word;
+            card.id = playerPrefix + "-word-" + Math.random();
+            card.draggable = true;
+            
+            // Mouse Events
+            card.onmousedown = (e) => startDrag(e, card, playerPrefix);
+            // Touch Events
+            card.ontouchstart = (e) => startDrag(e, card, playerPrefix);
+
+            bank.appendChild(card);
+        });
+    }
+
+    function startDrag(e, el, prefix) {
+        e.preventDefault();
+        activeDragged = el;
+        el.style.position = 'fixed';
+        el.style.zIndex = '1000';
+        
+        const moveHandler = (moveEv) => {
+            const x = moveEv.type.includes('touch') ? moveEv.touches[0].clientX : moveEv.clientX;
+            const y = moveEv.type.includes('touch') ? moveEv.touches[0].clientY : moveEv.clientY;
+            el.style.left = (x - el.offsetWidth/2) + 'px';
+            el.style.top = (y - el.offsetHeight/2) + 'px';
+        };
+
+        const endHandler = (endEv) => {
+            document.removeEventListener('mousemove', moveHandler);
+            document.removeEventListener('mouseup', endHandler);
+            document.removeEventListener('touchmove', moveHandler);
+            document.removeEventListener('touchend', endHandler);
+            
+            el.style.position = 'static';
+            const x = endEv.type.includes('touch') ? endEv.changedTouches[0].clientX : endEv.clientX;
+            const y = endEv.type.includes('touch') ? endEv.changedTouches[0].clientY : endEv.clientY;
+            
+            const dropZoneId = prefix === 'demo' ? 'demo-drop' : prefix + '-drop';
+            const bankId = prefix === 'demo' ? 'demo-bank' : prefix + '-bank';
+            const dz = document.getElementById(dropZoneId);
+            const rect = dz.getBoundingClientRect();
+
+            if(x > rect.left && x < rect.right && y > rect.top && y < rect.bottom) {
+                dz.appendChild(el);
+            } else {
+                document.getElementById(bankId).appendChild(el);
+            }
+        };
+
+        document.addEventListener('mousemove', moveHandler);
+        document.addEventListener('mouseup', endHandler);
+        document.addEventListener('touchmove', moveHandler, {passive: false});
+        document.addEventListener('touchend', endHandler);
+    }
+
+    function checkAnswer(p) {
+        const drop = document.getElementById(`p${p}-drop`);
+        const text = Array.from(drop.children).map(c => c.textContent).join(' ');
+        if(text === sentences[currentRound]) {
+            document.getElementById(`p${p}-feedback`).style.display = 'flex';
+            scores[p]++;
+            document.getElementById(`p${p}-score`).textContent = scores[p];
+            document.getElementById('teacher-controls').style.display = 'block';
+        } else {
+            alert("Try again, " + (p===1?"Player 1":"Player 2") + "!");
+        }
+    }
+
+    function startTimer(seconds, elementId, prefix, callback) {
+        clearInterval(timer);
+        let time = seconds;
+        const el = document.getElementById(elementId);
+        el.textContent = prefix + time;
+        
+        timer = setInterval(() => {
+            time--;
+            el.textContent = prefix + time;
+            if(time <= 0) {
+                clearInterval(timer);
+                callback();
+            }
+        }, 1000);
+    }
+</script>
+</body>
+</html>
